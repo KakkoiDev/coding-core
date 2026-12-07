@@ -16,6 +16,7 @@ The copied files are coding-core's: a second run refuses to change them unless -
 someone edited them in place (change coding-core, then --update). The project's README.md is never overwritten.
 Same layout and rules as test-core's adopt.py. Standard library only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -57,10 +58,28 @@ def sha256(data: bytes) -> str:
 
 def commit() -> str:
     try:
-        sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True,
-                             check=True).stdout.strip()
-        dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", *MODULES, "LICENSE",
-                                "tools/adopt.py"], capture_output=True, text=True, check=True).stdout.strip()
+        sha = subprocess.run(
+            ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        dirty = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(ROOT),
+                "status",
+                "--porcelain",
+                "--",
+                *MODULES,
+                "LICENSE",
+                "tools/adopt.py",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
     return f"{sha}+local-changes" if dirty else sha
@@ -72,17 +91,31 @@ def adopt(target: Path, *, update: bool = False, dry_run: bool = False) -> list[
         raise SystemExit(f"{target} is not a folder")
     base = target / FOLDER
     library = library_files()
-    manifest = {"coding-core": REPOSITORY, "commit": commit(),
-                "files": {path: sha256(data) for path, data in sorted(library.items())}}
+    manifest = {
+        "coding-core": REPOSITORY,
+        "commit": commit(),
+        "files": {path: sha256(data) for path, data in sorted(library.items())},
+    }
     library["MANIFEST.json"] = (json.dumps(manifest, indent=2) + "\n").encode()
     old_manifest = base / "MANIFEST.json"
-    previous = json.loads(old_manifest.read_text(encoding="utf-8"))["files"] if old_manifest.is_file() else {}
-    changes = [path for path, data in library.items()
-               if path != "MANIFEST.json" and (base / path).is_file() and (base / path).read_bytes() != data]
+    previous = (
+        json.loads(old_manifest.read_text(encoding="utf-8"))["files"]
+        if old_manifest.is_file()
+        else {}
+    )
+    changes = [
+        path
+        for path, data in library.items()
+        if path != "MANIFEST.json"
+        and (base / path).is_file()
+        and (base / path).read_bytes() != data
+    ]
     if changes and not update:
         listed = "\n  ".join(changes)
-        raise SystemExit(f"coding-core is already in {target} and these files differ:\n  {listed}\n"
-                         "Run again with --update to replace coding-core's own files (the project's files stay).")
+        raise SystemExit(
+            f"coding-core is already in {target} and these files differ:\n  {listed}\n"
+            "Run again with --update to replace coding-core's own files (the project's files stay)."
+        )
     done = []
     for path, data in sorted(library.items()):
         target_path = base / path
@@ -120,16 +153,26 @@ def verify(base: Path) -> list[str]:
         if not file.is_file():
             problems.append(f"missing: {FOLDER}/{path}")
         elif sha256(file.read_bytes()) != digest:
-            problems.append(f"edited in place: {FOLDER}/{path} (change coding-core, then adopt.py --update)")
+            problems.append(
+                f"edited in place: {FOLDER}/{path} (change coding-core, then adopt.py --update)"
+            )
     return problems
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("target", type=Path, nargs="?", help="the repository to adopt coding-core in")
-    parser.add_argument("--update", action="store_true", help="replace coding-core's own files with this version")
-    parser.add_argument("--dry-run", action="store_true", help="print what would change, change nothing")
-    parser.add_argument("--verify", type=Path, metavar="CODING_CORE_FOLDER", help="check an adopted copy")
+    parser.add_argument(
+        "target", type=Path, nargs="?", help="the repository to adopt coding-core in"
+    )
+    parser.add_argument(
+        "--update", action="store_true", help="replace coding-core's own files with this version"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="print what would change, change nothing"
+    )
+    parser.add_argument(
+        "--verify", type=Path, metavar="CODING_CORE_FOLDER", help="check an adopted copy"
+    )
     args = parser.parse_args(argv)
     if args.verify:
         problems = verify(args.verify)
@@ -137,13 +180,18 @@ def main(argv: list[str] | None = None) -> int:
         pinned = json.loads(manifest.read_text())["commit"] if manifest.is_file() else "?"
         for problem in problems:
             print(problem)
-        print(f"coding-core {pinned}: " + ("every file as copied." if not problems else f"{len(problems)} problem(s)."))
+        print(
+            f"coding-core {pinned}: "
+            + ("every file as copied." if not problems else f"{len(problems)} problem(s).")
+        )
         return 1 if problems else 0
     if args.target is None:
         parser.error("give the repository to adopt coding-core in, or --verify FOLDER")
     for line in adopt(args.target, update=args.update, dry_run=args.dry_run):
         print(line)
-    print(f"coding-core {commit()} {'would be' if args.dry_run else 'is'} in {args.target / FOLDER}.")
+    print(
+        f"coding-core {commit()} {'would be' if args.dry_run else 'is'} in {args.target / FOLDER}."
+    )
     return 0
 
 
